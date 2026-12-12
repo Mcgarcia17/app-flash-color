@@ -1,6 +1,8 @@
+import base64
 import json
 import os
 import smtplib
+import traceback
 from email.message import EmailMessage
 from urllib import error, parse, request as urlrequest
 from flask import Flask, jsonify, request, send_from_directory
@@ -71,10 +73,17 @@ def send_activation_email(to_email, code, scope):
         f"Ingrésalo en la aplicación para activar tu acceso."
     )
 
-    with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
-        server.starttls()
-        server.login(smtp_user, smtp_pass)
-        server.send_message(msg)
+    if smtp_port == 465:
+        with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=20) as server:
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
 
 
 def get_paypal_base_url():
@@ -96,7 +105,6 @@ def verify_paypal_webhook_signature(raw_body, headers):
 
     # 1. Obtener token OAuth2
     token_data = parse.urlencode({"grant_type": "client_credentials"}).encode("utf-8")
-    import base64
     basic_auth = base64.b64encode(f"{client_id}:{secret}".encode("utf-8")).decode("ascii")
 
     token_req = urlrequest.Request(
@@ -228,7 +236,13 @@ def paypal_webhook():
     try:
         send_activation_email(buyer_email, code, entry.get("scope"))
     except Exception as e:
-        return jsonify({"ok": False, "error": f"Error enviando correo: {e}"}), 500
+        print(f"ERROR ENVIANDO CORREO ({type(e).__name__}): {e}", flush=True)
+        print(traceback.format_exc(), flush=True)
+        return jsonify({
+            "ok": False,
+            "error": f"Error enviando correo: {e}",
+            "type": type(e).__name__
+        }), 500
 
     return jsonify({
         "ok": True,

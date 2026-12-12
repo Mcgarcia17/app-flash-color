@@ -55,35 +55,41 @@ def find_and_reserve_code(scope=None):
 
 
 def send_activation_email(to_email, code, scope):
-    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
-    smtp_port = int(os.environ.get("SMTP_PORT", "587").strip())
-    smtp_user = os.environ.get("SMTP_USER", "").strip()
-    smtp_pass = os.environ.get("SMTP_PASS", "").strip()
+    api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    from_email = os.environ.get("RESEND_FROM", "Flash Color <onboarding@resend.dev>").strip()
 
-    if not smtp_user or not smtp_pass:
-        raise RuntimeError("Faltan variables SMTP_USER o SMTP_PASS en el entorno")
+    if not api_key:
+        raise RuntimeError("Falta la variable RESEND_API_KEY en el entorno")
 
-    msg = EmailMessage()
-    msg["Subject"] = "Tu código de activación - Flash Color"
-    msg["From"] = smtp_user
-    msg["To"] = to_email
-    msg.set_content(
-        f"¡Gracias por tu compra!\n\n"
-        f"Tu código de activación ({scope or 'estándar'}) es: {code}\n"
-        f"Ingrésalo en la aplicación para activar tu acceso."
+    payload = {
+        "from": from_email,
+        "to": [to_email],
+        "subject": "Tu código de activación - Flash Color",
+        "text": (
+            f"¡Gracias por tu compra!\n\n"
+            f"Tu código de activación ({scope or 'estándar'}) es: {code}\n"
+            f"Ingrésalo en la aplicación para activar tu acceso."
+        ),
+    }
+
+    req = urlrequest.Request(
+        "https://api.resend.com/emails",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0",
+        },
+        method="POST",
     )
 
-    if smtp_port == 465:
-        with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=20) as server:
-            server.login(smtp_user, smtp_pass)
-            server.send_message(msg)
-    else:
-        with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
-            server.ehlo()
-            server.starttls()
-            server.ehlo()
-            server.login(smtp_user, smtp_pass)
-            server.send_message(msg)
+    try:
+        with urlrequest.urlopen(req, timeout=20) as resp:
+            if resp.status not in (200, 201, 202):
+                raise RuntimeError(f"Resend devolvió estado HTTP {resp.status}")
+    except error.HTTPError as e:
+        body_err = e.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Error HTTP {e.code} de Resend: {body_err}")
 
 
 def get_paypal_base_url():

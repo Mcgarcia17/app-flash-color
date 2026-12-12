@@ -1,0 +1,72 @@
+{
+  "TEST-PACK-001": {
+    "scope": "pack",
+    "used": true,
+    "hex": null
+  },
+  "TEST-PACK-002": {
+    "scope": "pack",
+    "used": false,
+    "hex": null
+  },
+  "TEST-COLOR-001": {
+    "scope": "single",
+    "used": true,
+    "hex": "#ffca28"
+  },
+  "TEST-COLOR-002": {
+    "scope": "single",
+    "used": false,
+    "hex": "#00e5ff"
+  },
+  "PACK-ZM4BCM": {
+    "scope": "pack",
+    "used": false,
+    "hex": null
+  },
+  "PACK-DKK2NY": {
+    "scope": "pack",
+    "used": false,
+    "hex": null
+  },
+  "COLOR-23O7R4": {
+    "scope": "single",
+    "used": false,
+    "hex": "#ff5252"
+  },
+  "COLOR-7DFNIU": {
+    "scope": "single",
+    "used": true,
+    "hex": null
+  },
+  "COLOR-0EWAJV": {
+    "scope": "single",
+    "used": false,
+    "hex": null
+  },
+  "COLOR-XTRFWN": {
+    "scope": "single",
+    "used": false,
+    "hex": null
+  },
+  "COLOR-Z35B6Y": {
+    "scope": "single",
+    "used": false,
+    "hex": null
+  },
+  "COLOR-7QLIBA": {
+    "scope": "single",
+    "used": false,
+    "hex": null
+  },
+  "PACK-B8CG86": {
+    "scope": "pack",
+    "used": false,
+    "hex": null
+  },
+  "PACK-XJ7Q75": {
+    "scope": "pack",
+    "used": false,
+    "hex": null
+  }
+}

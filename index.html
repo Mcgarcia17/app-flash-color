@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Cámara Flash Color PRO</title>
+  <style>
+    :root {
+      --ios-bg: #000000;
+      --ios-yellow: #ffd60a;
+      --ios-yellow-glow: rgba(255, 214, 10, 0.45);
+      --accent-color: #ffb049;
+      --ring-intensity: 0.92;
+      --light-spread: 48%;
+      --vf-size: 210px;
+      --safe-top: env(safe-area-inset-top, 14px);
+      --safe-bottom: env(safe-area-inset-bottom, 18px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--ios-bg);
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", sans-serif;
+      position: relative;
+    }
+
+    /* Fuente de Luz de Pantalla Completa (Aro de Luz Total) */
+    .full-screen-light-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      background: radial-gradient(
+        circle at center, 
+        transparent 0%, 
+        transparent calc(100% - var(--light-spread)), 
+        var(--accent-color) 100%
+      );
+      opacity: var(--ring-intensity);
+      transition: background 0.25s ease, opacity 0.25s ease;
+    }
+
+    /* Luz de Ambiente Base */
+    .ambient-fill-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      background-color: var(--accent-color);
+      opacity: calc(var(--ring-intensity) * 0.16);
+      transition: background-color 0.25s ease, opacity 0.25s ease;
+    }
+
+    /* Destello Shutter */
+    .shutter-flash-overlay {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    .shutter-flash-overlay.active {
+      opacity: 1;
+      transition: opacity 0.04s ease-in;
+    }
+
+    /* Contenedor Principal UI */
+    .camera-app-container {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      height: 100dvh;
+      position: relative;
+      z-index: 20;
+      justify-content: space-between;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      max-width: 500px;
+      margin: 0 auto;
+    }
+
+    /* Barra Superior iOS */
+    .ios-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 18px;
+      z-index: 50;
+    }
+
+    .top-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .top-pill.active {
+      background: var(--ios-yellow);
+      color: #000;
+      border-color: var(--ios-yellow);
+      box-shadow: 0 0 14px var(--ios-yellow-glow);
+    }
+
+    .top-pill svg {
+      width: 14px;
+      height: 14px;
+      fill: currentColor;
+    }
+
+    /* Flecha de desplazar ampliada con estilo Liquid Glass */
+    .tray-toggle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+      transition: all 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .tray-toggle:active {
+      transform: scale(0.92);
+    }
+
+    .tray-toggle.open {
+      background: rgba(255, 214, 10, 0.22);
+      border-color: var(--ios-yellow);
+      box-shadow: 0 0 16px var(--ios-yellow-glow);
+    }
+
+    .tray-toggle svg {
+      width: 26px;
+      height: 26px;
+      fill: currentColor;
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+    }
+
+    .tray-toggle.open svg {
+      transform: rotate(180deg);
+      color: var(--ios-yellow);
+    }
+
+    .status-pill {
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: rgba(255, 255, 255, 0.9);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .status-pill.pro-unlocked {
+      border-color: rgba(255, 214, 10, 0.55);
+      color: var(--ios-yellow);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #34c759;
+      box-shadow: 0 0 6px #34c759;
+    }
+
+    /* Bandeja de Ajustes iOS Liquid Glass */
+    .ios-settings-tray {
+      position: absolute;
+      top: calc(var(--safe-top) + 52px);
+      left: 16px;
+      right: 16px;
+      background: rgba(18, 18, 24, 0.78);
+      backdrop-filter: blur(35px) saturate(180%);
+      -webkit-backdrop-filter: blur(35px) saturate(180%);
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      padding: 18px 20px;
+      z-index: 60;
+      transform: translateY(-12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .ios-settings-tray.open {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .tray-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .tray-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .tray-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.7);
+      min-width: 58px;
+    }
+
+    .ios-slider {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      outline: none;
+    }
+
+    .ios-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .tray-val {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.6);
+      width: 42px;
+      text-align: right;
+    }
+
+    .chip-btn {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .chip-btn.active {
+      background: rgba(255, 255, 255, 0.26);
+      color: var(--ios-yellow);
+      border-color: rgba(255, 214, 10, 0.6);
+      box-shadow: 0 0 10px rgba(255, 214, 10, 0.3);
+    }
+
+    /* Visor Central */
+    .viewfinder-section {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 16px;
+      min-height: 0;
+      position: relative;
+    }
+
+    .viewfinder-frame {
+      position: relative;
+      width: var(--vf-size);
+      height: var(--vf-size);
+      aspect-ratio: 1 / 1;
+      max-width: 65vw;
+      max-height: 42vh;
+      border-radius: 28px;
+      overflow: hidden;
+      background: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.75), 0 0 0 1.5px rgba(255, 255, 255, 0.26);
+      transition: width 0.25s ease, height 0.25s ease, aspect-ratio 0.25s ease;
+    }
+
+    .viewfinder-frame.format-3-4 {
+      aspect-ratio: 3 / 4;
+      height: calc(var(--vf-size) * 1.33);
+      max-height: 52vh;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .mirrored {
+      transform: scaleX(-1);
+    }
+
+    .focus-box {
+      position: absolute;
+      width: 58px;
+      height: 58px;
+      border: 1.5px solid var(--ios-yellow);
+      border-radius: 3px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(1.25);
+      transition: opacity 0.2s, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 35;
+    }
+
+    .focus-box.active {
+      opacity: 0.95;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .focus-sun {
+      position: absolute;
+      right: -22px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ios-yellow);
+      font-size: 0.8rem;
+    }
+
+    /* Overlay de Permiso */
+    .perm-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .perm-overlay.hidden {
+      display: none;
+    }
+
+    .perm-card {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(30px);
+      -webkit-backdrop-filter: blur(30px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 24px;
+      padding: 24px 20px;
+      max-width: 280px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .ios-btn {
+      padding: 10px 22px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.18s ease;
+    }
+
+    .ios-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ios-btn.white {
+      background: #ffffff;
+      color: #000000;
+      box-shadow: 0 4px 14px rgba(255, 255, 255, 0.3);
+    }
+
+    /* Sección Inferior */
+    .ios-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 8px 16px 14px;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      border-radius: 32px 32px 0 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .ios-modes {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      padding: 2px 0;
+    }
+
+    .mode-item {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.45);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: color 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mode-item.active {
+      color: var(--ios-yellow);
+    }
+
+    .mode-pro-tag {
+      font-size: 0.55rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 214, 10, 0.2);
+      color: var(--ios-yellow);
+      border: 1px solid rgba(255, 214, 10, 0.45);
+      letter-spacing: 0.4px;
+    }
+
+    .swatches-strip {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .swatch-dot {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--c);
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .swatch-dot.active {
+      border-color: #ffffff;
+      transform: scale(1.15);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
+    }
+
+    /* Estilo para colores bloqueados (de paga) */
+    .swatch-dot.locked {
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      opacity: 0.88;
+    }
+
+    .swatch-dot.locked::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .swatch-lock-icon {
+      position: relative;
+      z-index: 2;
+      width: 14px;
+      height: 14px;
+      fill: #ffffff;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+    }
+
+    .ios-shutter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 10px;
+    }
+
+    .thumb-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s ease;
+    }
+
+    .thumb-btn:active {
+      transform: scale(0.92);
+    }
+
+    .thumb-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .shutter-outer {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 4px solid #ffffff;
+      padding: 3px;
+      cursor: pointer;
+      background: none;
+      transition: transform 0.15s ease;
+    }
+
+    .shutter-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .shutter-outer:active .shutter-inner {
+      transform: scale(0.88);
+      background: var(--ios-yellow);
+    }
+
+    .flip-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .flip-btn:active {
+      transform: scale(0.92) rotate(180deg);
+    }
+
+    .flip-btn svg {
+      width: 22px;
+      height: 22px;
+      fill: currentColor;
+    }
+
+    /* Modal de Pago / Paywall iOS Liquid Glass */
+    .ios-paywall-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      z-index: 9500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .ios-paywall-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .paywall-card {
+      width: 100%;
+      max-width: 360px;
+      background: rgba(22, 22, 30, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 28px;
+      padding: 24px 20px 20px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      text-align: center;
+      transform: scale(0.94);
+      transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .ios-paywall-modal.open .paywall-card {
+      transform: scale(1);
+    }
+
+    .paywall-preview-orb {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      margin: 0 auto 14px;
+      background: var(--preview-hex, #ff007f);
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 28px var(--preview-hex, #ff007f);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .paywall-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+      letter-spacing: -0.2px;
+    }
+
+    .paywall-desc {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.72);
+      line-height: 1.45;
+      margin-bottom: 18px;
+    }
+
+    .paywall-plans {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .plan-option-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+
+    .plan-option-btn:active {
+      transform: scale(0.98);
+    }
+
+    .plan-option-btn.featured {
+      background: linear-gradient(135deg, #ffd60a 0%, #ffb049 100%);
+      color: #000000;
+      border-color: #ffe66d;
+      box-shadow: 0 8px 24px rgba(255, 214, 10, 0.35);
+    }
+
+    .plan-info {
+      text-align: left;
+    }
+
+    .plan-name {
+      font-size: 0.85rem;
+      font-weight: 800;
+      display: block;
+    }
+
+    .plan-sub {
+      font-size: 0.68rem;
+      opacity: 0.8;
+    }
+
+    .plan-price {
+      font-size: 0.92rem;
+      font-weight: 900;
+    }
+
+    .payment-methods-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .pay-method-btn {
+      padding: 11px 10px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+
+    .pay-method-btn:active {
+      transform: scale(0.97);
+    }
+
+    .pay-method-btn.paypal {
+      border-color: rgba(0, 156, 222, 0.55);
+      background: rgba(0, 112, 186, 0.22);
+    }
+
+    .redeem-box {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .redeem-input {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .redeem-input::placeholder {
+      color: rgba(255, 255, 255, 0.4);
+      text-transform: none;
+      font-weight: 500;
+    }
+
+    .redeem-btn {
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .paywall-close-link {
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 12px;
+    }
+
+    /* Visor de Fotos iOS Liquid Glass */
+    .ios-photo-viewer {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 25%, rgba(35, 35, 55, 0.88) 0%, rgba(6, 6, 12, 0.96) 100%);
+      backdrop-filter: blur(45px) saturate(200%);
+      -webkit-backdrop-filter: blur(45px) saturate(200%);
+      z-index: 10000;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      padding: calc(var(--safe-top) + 8px) 20px calc(var(--safe-bottom) + 12px);
+    }
+
+    .ios-photo-viewer.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .viewer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 2px;
+    }
+
+    .glass-nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #ffffff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+      transition: all 0.2s ease;
+    }
+
+    .glass-nav-btn:active {
+      transform: scale(0.95);
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .glass-nav-btn svg {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+    }
+
+    .viewer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: rgba(255, 255, 255, 0.95);
+    }
+
+    .viewer-badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-color);
+      box-shadow: 0 0 10px var(--accent-color);
+    }
+
+    .viewer-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 0;
+      min-height: 0;
+    }
+
+    .viewer-photo-card {
+      position: relative;
+      max-width: min(78vw, 300px);
+      max-height: 48vh;
+      border-radius: 26px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 40px var(--accent-color);
+      border: 2px solid rgba(255, 255, 255, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.65);
+    }
+
+    .viewer-photo-card img {
+      width: 100%;
+      height: 100%;
+      max-height: 48vh;
+      object-fit: contain;
+      display: block;
+    }
+
+    .viewer-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(35px);
+      -webkit-backdrop-filter: blur(35px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 30px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+      max-width: 360px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .glass-action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      text-decoration: none;
+      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .glass-action-btn.primary {
+      flex: 1.35;
+      background: #ffffff;
+      color: #000000;
+      box-shadow: 0 4px 18px rgba(255, 255, 255, 0.45);
+    }
+
+    .glass-action-btn.primary:active {
+      transform: scale(0.96);
+      background: rgba(255, 255, 255, 0.88);
+    }
+
+    .glass-action-btn.primary svg {
+      width: 19px;
+      height: 19px;
+      fill: #000000;
+    }
+
+    .glass-action-btn.secondary {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+    }
+
+    .glass-action-btn.secondary:active {
+      transform: scale(0.96);
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    .glass-action-btn.secondary svg {
+      width: 18px;
+      height: 18px;
+      fill: #ffffff;
+    }
+
+    /* Toast */
+    .ios-toast {
+      position: fixed;
+      top: calc(var(--safe-top) + 12px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-25px);
+      background: rgba(24, 24, 30, 0.88);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 9px 22px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      opacity: 0;
+      z-index: 11000;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .ios-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Capas de Aro de Luz Total -->
+  <div class="ambient-fill-layer" id="ambientFill"></div>
+  <div class="full-screen-light-layer" id="fullLight"></div>
+
+  <!-- Destello Flash -->
+  <div class="shutter-flash-overlay" id="shFlash"></div>
+
+  <div class="camera-app-container">
+
+    <!-- Barra Superior iOS -->
+    <header class="ios-header">
+      <button class="top-pill active" id="boostBtn" title="Flash Boost">
+        <svg viewBox="0 0 24 24"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
+        <span>BOOST</span>
+      </button>
+
+      <button class="tray-toggle" id="trayToggle" title="Ajustes de Luz y Formato" aria-label="Abrir ajustes">
+        <svg viewBox="0 0 24 24"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
+      </button>
+
+      <div class="status-pill" id="livePill" title="Estado de Cámara / Licencia">
+        <span class="dot" id="liveDot"></span>
+        <span id="liveText">FRONTAL</span>
+      </div>
+    </header>
+
+    <!-- Bandeja de Ajustes iOS Liquid Glass -->
+    <div class="ios-settings-tray" id="tray">
+      <div class="tray-row">
+        <span class="tray-label">Grosor</span>
+        <input type="range" class="ios-slider" id="spreadSlider" min="15" max="95" value="48">
+        <span class="tray-val" id="spreadVal">48%</span>
+      </div>
+      
+      <div class="tray-row">
+        <span class="tray-label">Brillo</span>
+        <input type="range" class="ios-slider" id="intSlider" min="20" max="100" value="92">
+        <span class="tray-val" id="intVal">92%</span>
+      </div>
+
+      <div class="tray-row">
+        <span class="tray-label">Tamaño</span>
+        <input type="range" class="ios-slider" id="sizeSlider" min="160" max="290" value="210">
+        <span class="tray-val" id="sizeVal">210px</span>
+      </div>
+
+      <div class="tray-row" style="justify-content: space-between; margin-top: 6px;">
+        <button class="chip-btn active" id="mirrorChip">🪞 Modo Espejo</button>
+        <button class="chip-btn active" id="formatChip">📐 1:1 Cuadrado</button>
+      </div>
+    </div>
+
+    <!-- Visor de Cámara Compacto y Cuadrado -->
+    <main class="viewfinder-section">
+      <div class="viewfinder-frame" id="vfFrame">
+        <video id="v" class="mirrored" autoplay playsinline muted></video>
+        
+        <div class="focus-box" id="focusReticle">
+          <span class="focus-sun">☀️</span>
+        </div>
+
+        <div class="perm-overlay" id="permOverlay">
+          <div class="perm-card">
+            <div style="font-size:2rem;margin-bottom:8px">📸</div>
+            <h3 style="margin-bottom:8px;font-size:1.05rem">Activar Cámara</h3>
+            <p style="font-size:0.8rem;color:rgba(255,255,255,0.7);margin-bottom:18px;line-height:1.4">
+              Permite el acceso a la cámara frontal para utilizar el flash de color en tus fotos.
+            </p>
+            <button class="ios-btn white" id="startCamBtn" style="width:100%">Permitir Acceso</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Controles Inferiores iOS -->
+    <footer class="ios-footer">
+      <div class="ios-modes" id="modesBar">
+        <button class="mode-item active" data-cat="warm">Cálido</button>
+        <button class="mode-item" data-cat="cool">Frío</button>
+        <button class="mode-item" data-cat="neon">Neón <span class="mode-pro-tag">PRO</span></button>
+        <button class="mode-item" data-cat="pastel">Pastel <span class="mode-pro-tag">PRO</span></button>
+      </div>
+
+      <div class="swatches-strip" id="swatchesContainer"></div>
+
+      <div class="ios-shutter-bar">
+        <div class="thumb-btn" id="galleryThumb" title="Ver foto">
+          <img id="tImg" alt="Miniatura">
+          <svg style="width:22px;height:22px;fill:rgba(255,255,255,0.4)" id="tIcon" viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+        </div>
+
+        <button class="shutter-outer" id="shotBtn" title="Capturar Foto" aria-label="Disparar">
+          <div class="shutter-inner"></div>
+        </button>
+
+        <button class="flip-btn" id="flipCameraBtn" title="Cambiar Cámara">
+          <svg viewBox="0 0 24 24"><path d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-5 11.5V13H9v2.5L5.5 12 9 8.5V11h6V8.5l3.5 3.5-3.5 3.5z"/></svg>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Modal de Pago / Paywall iOS Liquid Glass -->
+  <div class="ios-paywall-modal" id="paywallModal">
+    <div class="paywall-card">
+      <div class="paywall-preview-orb" id="paywallOrb">
+        <svg style="width:26px;height:26px;fill:#ffffff;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.6))" viewBox="0 0 24 24">
+          <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
+        </svg>
+      </div>
+
+      <h3 class="paywall-title" id="paywallTitle">Color Exclusivo PRO</h3>
+      <p class="paywall-desc" id="paywallDesc">
+        Elige un plan y paga con PayPal, o ingresa un código de activación válido.
+      </p>
+
+      <div class="paywall-plans">
+        <button type="button" class="plan-option-btn featured" id="buyAllBtn">
+          <div class="plan-info">
+            <span class="plan-name">✨ Pack Completo PRO (Todos)</span>
+            <span class="plan-sub">Acceso ilimitado a Neón, Pastel y tonos VIP</span>
+          </div>
+          <span class="plan-price">$2.99</span>
+        </button>
+
+        <button type="button" class="plan-option-btn" id="buySingleBtn">
+          <div class="plan-info">
+            <span class="plan-name" id="singlePlanName">Desbloquear solo este color</span>
+            <span class="plan-sub">Pago único • Permanente</span>
+          </div>
+          <span class="plan-price">$0.99</span>
+        </button>
+      </div>
+
+      <div class="payment-methods-row">
+        <!-- Opción de pago con tarjeta comentada para habilitar más adelante:
+        <button type="button" class="pay-method-btn" id="payCardBtn">💳 Tarjeta</button>
+        -->
+        <button type="button" class="pay-method-btn paypal" id="payPaypalBtn">🅿️ PayPal</button>
+      </div>
+
+      <div class="redeem-box">
+        <input type="text" class="redeem-input" id="redeemInput" placeholder="Ingresa tu código de activación">
+        <button type="button" class="redeem-btn" id="redeemBtn">Canjear</button>
+      </div>
+
+      <button type="button" class="paywall-close-link" id="closePaywallBtn">Ahora no</button>
+    </div>
+  </div>
+
+  <!-- Visor de Fotos iOS Liquid Glass -->
+  <div class="ios-photo-viewer" id="photoViewer">
+    <div class="viewer-top">
+      <button id="closeViewer" class="glass-nav-btn" aria-label="Cerrar visor">
+        <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+        <span>Listo</span>
+      </button>
+
+      <div class="viewer-badge">
+        <span class="viewer-badge-dot"></span>
+        <span>FLASH COLOR</span>
+      </div>
+
+      <div style="width: 76px;"></div>
+    </div>
+
+    <div class="viewer-body">
+      <div class="viewer-photo-card">
+        <img id="vImg" alt="Foto capturada">
+      </div>
+    </div>
+
+    <div class="viewer-dock">
+      <a id="saveBtn" download="foto-flash-color.jpg" class="glass-action-btn primary" title="Guardar foto">
+        <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+        <span>Guardar</span>
+      </a>
+      
+      <button id="shareBtn" class="glass-action-btn secondary" title="Compartir foto">
+        <svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92c0-1.61-1.31-2.92-2.92-2.92z"/></svg>
+        <span>Compartir</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="ios-toast" id="toast"><span>📸</span> Foto capturada</div>
+  <canvas id="hiddenCanvas" style="display:none"></canvas>
+
+  <script>
+    const COLORS = {
+      warm: [
+        { hex: '#ffb049', name: 'Ámbar Solar', pro: false },
+        { hex: '#ff9436', name: 'Atardecer', pro: false },
+        { hex: '#ff7043', name: 'Coral Estudio', pro: false },
+        { hex: '#ffca28', name: 'Oro Puro', pro: true },
+        { hex: '#fff176', name: 'Champagne VIP', pro: true }
+      ],
+      cool: [
+        { hex: '#ebf5ff', name: 'Luz Día', pro: false },
+        { hex: '#80deea', name: 'Aqua Suave', pro: false },
+        { hex: '#ffffff', name: 'Blanco Estudio', pro: false },
+        { hex: '#64b5f6', name: 'Cielo Ártico', pro: true },
+        { hex: '#2979ff', name: 'Azul Cobalto', pro: true }
+      ],
+      neon: [
+        { hex: '#ff007f', name: 'Magenta Neón', pro: true },
+        { hex: '#9d00ff', name: 'Ultravioleta', pro: true },
+        { hex: '#00ff9d', name: 'Cyber Menta', pro: true },
+        { hex: '#00f0ff', name: 'Cian Eléctrico', pro: true },
+        { hex: '#ffe600', name: 'Láser Volt', pro: true }
+      ],
+      pastel: [
+        { hex: '#f8bbd0', name: 'Rosa Seda', pro: false },
+        { hex: '#d1c4e9', name: 'Lavanda Dream', pro: true },
+        { hex: '#c8e6c9', name: 'Matcha Glow', pro: true },
+        { hex: '#ffe0b2', name: 'Durazno Crema', pro: true },
+        { hex: '#bbdefb', name: 'Nube Pastel', pro: true }
+      ]
+    };
+
+    // Enlaces reales de PayPal para un color individual y para el Pack Completo PRO
+    const PAYMENT_LINKS = {
+      single: {
+        paypal: 'https://www.paypal.com/ncp/payment/Z82WNA3KL8XT8'
+      },
+      pack: {
+        paypal: 'https://www.paypal.com/ncp/payment/YRFSZBWFJVXTN'
+      }
+    };
+
+    const STORAGE_KEY = 'flash_color_pro_license_v1';
+    const LOCK_SVG = `<svg class="swatch-lock-icon" viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>`;
+
+    let selectedPlan = 'pack'; // 'single' o 'pack'
+
+    function normalizeHex(hex) {
+      return typeof hex === 'string' ? hex.trim().toLowerCase() : '';
+    }
+
+    function findCategoryByHex(hex) {
+      const target = normalizeHex(hex);
+      for (const [catKey, list] of Object.entries(COLORS)) {
+        if (list.some(item => normalizeHex(item.hex) === target)) {
+          return catKey;
+        }
+      }
+      return null;
+    }
+
+    function getLicense() {
+      try {
+        const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        const unlockedColors = Array.isArray(data?.unlockedColors)
+          ? data.unlockedColors.map(normalizeHex).filter(Boolean)
+          : [];
+        return {
+          fullPro: Boolean(data?.fullPro),
+          unlockedColors
+        };
+      } catch {
+        return { fullPro: false, unlockedColors: [] };
+      }
+    }
+
+    function saveLicense(license) {
+      const normalized = {
+        fullPro: Boolean(license.fullPro),
+        unlockedColors: [...new Set((license.unlockedColors || []).map(normalizeHex).filter(Boolean))]
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+      updateProBadges();
+    }
+
+    function isColorUnlocked(item) {
+      if (!item.pro) return true;
+      const lic = getLicense();
+      return Boolean(lic.fullPro || lic.unlockedColors.includes(normalizeHex(item.hex)));
+    }
+
+    function unlockSingleColor(hex) {
+      const cleanHex = normalizeHex(hex);
+      if (!cleanHex) return;
+      const lic = getLicense();
+      if (!lic.unlockedColors.includes(cleanHex)) {
+        lic.unlockedColors.push(cleanHex);
+      }
+      saveLicense(lic);
+    }
+
+    function unlockFullPro() {
+      const lic = getLicense();
+      lic.fullPro = true;
+      saveLicense(lic);
+    }
+
+    function updateProBadges() {
+      const lic = getLicense();
+      document.querySelectorAll('.mode-pro-tag').forEach(tag => {
+        tag.style.display = lic.fullPro ? 'none' : 'inline-block';
+      });
+    }
+
+    function selectPlan(plan) {
+      selectedPlan = plan;
+      document.getElementById('buyAllBtn').classList.toggle('featured', plan === 'pack');
+      document.getElementById('buySingleBtn').classList.toggle('featured', plan === 'single');
+    }
+
+    const state = {
+      c: '#ffb049',
+      cat: 'warm',
+      spread: 48,
+      int: 0.92,
+      size: 210,
+      format: '1:1',
+      mir: true,
+      face: 'user',
+      boost: true,
+      last: null,
+      pendingProItem: null
+    };
+
+    const root = document.documentElement;
+    const v = document.getElementById('v');
+    const tray = document.getElementById('tray');
+    const trayToggle = document.getElementById('trayToggle');
+    const vfFrame = document.getElementById('vfFrame');
+    const paywallModal = document.getElementById('paywallModal');
+
+    function showToast(icon, text) {
+      const toast = document.getElementById('toast');
+      toast.innerHTML = `<span>${icon}</span> ${text}`;
+      toast.classList.add('show');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    function apply() {
+      root.style.setProperty('--accent-color', state.c);
+      root.style.setProperty('--light-spread', state.spread + '%');
+      root.style.setProperty('--ring-intensity', state.int);
+      root.style.setProperty('--vf-size', state.size + 'px');
+      document.getElementById('spreadVal').textContent = state.spread + '%';
+      document.getElementById('intVal').textContent = Math.round(state.int * 100) + '%';
+      document.getElementById('sizeVal').textContent = state.size + 'px';
+    }
+
+    function openPaywall(item) {
+      state.pendingProItem = item;
+      selectPlan('pack');
+      document.getElementById('paywallOrb').style.setProperty('--preview-hex', item.hex);
+      document.getElementById('paywallTitle').textContent = `${item.name} (PRO)`;
+      document.getElementById('singlePlanName').textContent = `Desbloquear "${item.name}"`;
+      document.getElementById('redeemInput').value = '';
+      paywallModal.classList.add('open');
+    }
+
+    function closePaywall() {
+      paywallModal.classList.remove('open');
+      state.pendingProItem = null;
+    }
+
+    function renderSwatches() {
+      const container = document.getElementById('swatchesContainer');
+      container.innerHTML = '';
+      COLORS[state.cat].forEach(item => {
+        const cleanHex = normalizeHex(item.hex);
+        const unlocked = isColorUnlocked(item);
+        const d = document.createElement('div');
+        d.className = `swatch-dot ${normalizeHex(state.c) === cleanHex ? 'active' : ''} ${!unlocked ? 'locked' : ''}`;
+        d.style.setProperty('--c', cleanHex);
+        d.title = unlocked ? item.name : `${item.name} (De paga - Toca para desbloquear)`;
+
+        if (!unlocked) {
+          d.innerHTML = LOCK_SVG;
+        }
+
+        d.onclick = () => {
+          if (!unlocked) {
+            openPaywall(item);
+            return;
+          }
+          state.c = cleanHex;
+          apply();
+          renderSwatches();
+        };
+        container.appendChild(d);
+      });
+    }
+
+    document.getElementById('closePaywallBtn').onclick = closePaywall;
+    paywallModal.addEventListener('click', (e) => {
+      if (e.target === paywallModal) closePaywall();
+    });
+
+    document.getElementById('buyAllBtn').onclick = () => {
+      selectPlan('pack');
+      showToast('🅿️', 'Pack PRO elegido: toca PayPal');
+    };
+
+    document.getElementById('buySingleBtn').onclick = () => {
+      if (!state.pendingProItem) return;
+      selectPlan('single');
+      showToast('🅿️', 'Color elegido: toca PayPal');
+    };
+
+    function startExternalPayment(method) {
+      const url = PAYMENT_LINKS[selectedPlan]?.[method];
+      if (!url) {
+        showToast('⚙️', 'Método de pago no habilitado aún');
+        return;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+      showToast('⏳', 'Completa el pago en PayPal e ingresa tu código');
+    }
+
+    document.getElementById('payPaypalBtn').onclick = () => startExternalPayment('paypal');
+
+    document.getElementById('redeemBtn').onclick = async () => {
+      const code = document.getElementById('redeemInput').value.trim().toUpperCase();
+      if (!code) {
+        showToast('⚠️', 'Ingresa un código de activación');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/validar-codigo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code,
+            plan: selectedPlan,
+            color: normalizeHex(state.pendingProItem?.hex) || null
+          })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok || !data.valid) {
+          showToast('❌', data.error || 'Código inválido');
+          return;
+        }
+
+        if (data.scope === 'pack') {
+          const item = state.pendingProItem;
+          unlockFullPro();
+          if (item) {
+            const itemCat = findCategoryByHex(item.hex);
+            if (itemCat) {
+              state.cat = itemCat;
+              document.querySelectorAll('.mode-item').forEach(b => {
+                b.classList.toggle('active', b.dataset.cat === itemCat);
+              });
+            }
+            state.c = normalizeHex(item.hex);
+          }
+          apply();
+          renderSwatches();
+          closePaywall();
+          showToast('👑', 'Pack PRO activado');
+          return;
+        }
+
+        if (data.scope === 'single') {
+          const targetHex = normalizeHex(data.hex || state.pendingProItem?.hex);
+          if (targetHex) {
+            unlockSingleColor(targetHex);
+            const targetCat = findCategoryByHex(targetHex);
+            if (targetCat) {
+              state.cat = targetCat;
+              document.querySelectorAll('.mode-item').forEach(b => {
+                b.classList.toggle('active', b.dataset.cat === targetCat);
+              });
+            }
+            state.c = targetHex;
+            apply();
+            renderSwatches();
+            closePaywall();
+            showToast('🔓', 'Color PRO activado');
+            return;
+          }
+        }
+
+        showToast('❌', 'No se pudo aplicar la licencia');
+      } catch (err) {
+        console.error(err);
+        showToast('⚠️', 'No se pudo conectar al servidor de validación');
+      }
+    };
+
+    async function init() {
+      document.getElementById('permOverlay').classList.add('hidden');
+      try {
+        if (v.srcObject) {
+          const tracks = v.srcObject.getTracks();
+          tracks.forEach(track => track.stop());
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { 
+            facingMode: state.face,
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          } 
+        });
+        v.srcObject = stream;
+        v.style.display = 'block';
+        document.getElementById('liveText').textContent = state.face === 'user' ? 'FRONTAL' : 'TRASERA';
+        document.getElementById('liveDot').className = 'dot';
+      } catch (e) {
+        console.warn('Acceso a cámara no disponible:', e);
+        document.getElementById('permOverlay').classList.remove('hidden');
+      }
+    }
+
+    trayToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = tray.classList.toggle('open');
+      trayToggle.classList.toggle('open', isOpen);
+    });
+
+    tray.addEventListener('click', (e) => e.stopPropagation());
+    tray.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+    document.addEventListener('pointerdown', (e) => {
+      if (tray.classList.contains('open')) {
+        if (!tray.contains(e.target) && !trayToggle.contains(e.target)) {
+          tray.classList.remove('open');
+          trayToggle.classList.remove('open');
+        }
+      }
+    });
+
+    document.getElementById('boostBtn').onclick = (e) => {
+      state.boost = !state.boost;
+      e.currentTarget.classList.toggle('active', state.boost);
+    };
+
+    document.getElementById('spreadSlider').oninput = (e) => { 
+      state.spread = e.target.value; 
+      apply(); 
+    };
+
+    document.getElementById('intSlider').oninput = (e) => { 
+      state.int = e.target.value / 100; 
+      apply(); 
+    };
+
+    document.getElementById('sizeSlider').oninput = (e) => {
+      state.size = parseInt(e.target.value, 10);
+      apply();
+    };
+
+    document.getElementById('mirrorChip').onclick = (e) => {
+      state.mir = !state.mir;
+      e.target.classList.toggle('active', state.mir);
+      v.classList.toggle('mirrored', state.mir);
+    };
+
+    document.getElementById('formatChip').onclick = (e) => {
+      if (state.format === '1:1') {
+        state.format = '3:4';
+        e.target.textContent = '📐 3:4 Retrato';
+        e.target.classList.remove('active');
+        vfFrame.classList.add('format-3-4');
+      } else {
+        state.format = '1:1';
+        e.target.textContent = '📐 1:1 Cuadrado';
+        e.target.classList.add('active');
+        vfFrame.classList.remove('format-3-4');
+      }
+    };
+
+    document.getElementById('flipCameraBtn').onclick = () => { 
+      state.face = state.face === 'user' ? 'environment' : 'user'; 
+      if (state.face === 'environment') {
+        state.mir = false;
+        document.getElementById('mirrorChip').classList.remove('active');
+        v.classList.remove('mirrored');
+      } else {
+        state.mir = true;
+        document.getElementById('mirrorChip').classList.add('active');
+        v.classList.add('mirrored');
+      }
+      init(); 
+    };
+
+    document.getElementById('modesBar').onclick = (e) => {
+      const btn = e.target.closest('.mode-item');
+      if (btn && btn.dataset.cat) {
+        state.cat = btn.dataset.cat;
+        document.querySelectorAll('.mode-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const firstFree = COLORS[state.cat].find(item => isColorUnlocked(item));
+        if (firstFree) {
+          state.c = normalizeHex(firstFree.hex);
+          apply();
+        }
+        renderSwatches();
+      }
+    };
+
+    document.getElementById('shotBtn').onclick = async () => {
+      if (state.boost) {
+        root.style.setProperty('--light-spread', '95%');
+        root.style.setProperty('--ring-intensity', '1');
+      }
+      const flash = document.getElementById('shFlash');
+      flash.classList.add('active');
+      setTimeout(() => flash.classList.remove('active'), 110);
+      
+      const vw = v.videoWidth || 720;
+      const vh = v.videoHeight || 960;
+      const cap = document.getElementById('hiddenCanvas');
+      
+      const targetRatio = state.format === '1:1' ? 1.0 : (3 / 4);
+      let sWidth = vw;
+      let sHeight = vh;
+      let sx = 0;
+      let sy = 0;
+
+      const videoRatio = vw / vh;
+      if (videoRatio > targetRatio) {
+        sWidth = Math.round(vh * targetRatio);
+        sx = Math.round((vw - sWidth) / 2);
+      } else {
+        sHeight = Math.round(vw / targetRatio);
+        sy = Math.round((vh - sHeight) / 2);
+      }
+
+      cap.width = sWidth;
+      cap.height = sHeight;
+      const ctx = cap.getContext('2d');
+      ctx.save();
+      if (state.mir) {
+        ctx.translate(sWidth, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(v, sx, sy, sWidth, sHeight, 0, 0, sWidth, sHeight);
+      ctx.restore();
+
+      setTimeout(apply, 220);
+
+      const url = cap.toDataURL('image/jpeg', 0.95);
+      state.last = url;
+      document.getElementById('tImg').src = url;
+      document.getElementById('tImg').style.display = 'block';
+      document.getElementById('tIcon').style.display = 'none';
+
+      showToast('📸', 'Foto capturada');
+    };
+
+    document.getElementById('galleryThumb').onclick = () => {
+      if (state.last) {
+        document.getElementById('vImg').src = state.last;
+        document.getElementById('saveBtn').href = state.last;
+        document.getElementById('photoViewer').classList.add('open');
+      }
+    };
+
+    document.getElementById('closeViewer').onclick = () => {
+      document.getElementById('photoViewer').classList.remove('open');
+    };
+
+    document.getElementById('shareBtn').onclick = async () => {
+      if (!state.last) return;
+      try {
+        if (navigator.share && navigator.canShare) {
+          const blob = await (await fetch(state.last)).blob();
+          const file = new File([blob], 'foto-flash.jpg', { type: 'image/jpeg' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'Foto Flash Color',
+              files: [file]
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') console.log('Share:', err);
+      }
+      const a = document.createElement('a');
+      a.href = state.last;
+      a.download = 'foto-flash-color.jpg';
+      a.click();
+    };
+
+    document.getElementById('startCamBtn').onclick = init;
+
+    document.getElementById('vfFrame').onclick = (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const r = document.getElementById('focusReticle');
+      r.style.left = (e.clientX - rect.left) + 'px';
+      r.style.top = (e.clientY - rect.top) + 'px';
+      r.classList.add('active');
+      setTimeout(() => r.classList.remove('active'), 1000);
+    };
+
+    apply();
+    updateProBadges();
+    renderSwatches();
+    init();
+  </script>
+</body>
+</html>
